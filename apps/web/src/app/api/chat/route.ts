@@ -304,7 +304,10 @@ export async function POST(req: Request) {
       const base = fitMessages([...sent, ...(await stepsSoFar())], guessedBudget(memory, tokenRatio(c.providerId, body.modelId)), fixed + extra).messages;
       const more = [...base, ...(soFar ? [{ role: "assistant" as const, content: answer }] : []), { role: "user" as const, content: note }];
       guessed = fixed + tokensOf(more);
-      const part = streamText({ ...common, messages: more, onError: async ({ error }: { error: unknown }) => learn(error) });
+      // A model that thinks first would spend the room it just got on thinking again: on Stjarna's engine, the next part
+      // is written without thinking (models whose template has no such switch ignore it).
+      const noThinking = c.providerId === "engine" ? { providerOptions: { ...(common.providerOptions as object | undefined), engine: { chat_template_kwargs: { enable_thinking: false } } } as never } : {};
+      const part = streamText({ ...common, ...noThinking, messages: more, onError: async ({ error }: { error: unknown }) => learn(error) });
       return toUIMessageStream({ stream: part.stream, sendReasoning: false, sendStart: false, messageMetadata, onError: (e) => friendlyError(e) });
     };
     return createUIMessageStreamResponse({ stream: goOn({ first, next }) });

@@ -7,7 +7,14 @@
 const [base = "http://127.0.0.1:3000", rowsArg = "250", ctxArg = "2048"] = process.argv.slice(2);
 const rows = Number(rowsArg);
 const ctx = Number(ctxArg);
-const prompt = `Write one complete HTML file, in a single html code block, with a table that has a row for every number from 1 to ${rows}. Each row must be exactly: <tr><td>N</td><td>N squared</td></tr> on its own line, for example <tr><td>7</td><td>49</td></tr>. Write every row, don't skip any and don't shorten it with comments or "...". Close the table, the body and the html at the end.`;
+const prompt = [
+  `Write one complete HTML file, in a single html code block, with a table of the numbers from 1 to ${rows} and their squares.`,
+  "Each row goes on its own line, exactly like these first three:",
+  "<tr><td>1</td><td>1</td></tr>",
+  "<tr><td>2</td><td>4</td></tr>",
+  "<tr><td>3</td><td>9</td></tr>",
+  `Write every single row up to ${rows}, with the square as digits. Never skip rows, never use comments or "..." to shorten it. Close the table, the body and the html at the end.`,
+].join("\n");
 
 const started = Date.now();
 const res = await fetch(`${base}/api/chat`, {
