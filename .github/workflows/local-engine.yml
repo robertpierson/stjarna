@@ -9,6 +9,7 @@ on:
       - apps/web/src/lib/fit-context.ts
       - .github/workflows/local-engine.yml
       - .github/scripts/engine-long-answer.mjs
+      - .github/scripts/engine-url.mjs
   workflow_dispatch:
 
 jobs:
@@ -41,10 +42,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          url=$(gh api repos/ggml-org/llama.cpp/releases/latest --jq '.assets[] | select(.name | test("bin-ubuntu-x64\\.zip$")) | .browser_download_url' | head -1)
+          read url file < <(node .github/scripts/engine-url.mjs)
           echo "$url"
-          mkdir -p engine && curl -sSL "$url" -o engine/llama.zip && unzip -q engine/llama.zip -d engine
+          mkdir -p engine && curl -sSL --fail "$url" -o "engine/$file"
+          case "$file" in *.zip) unzip -q "engine/$file" -d engine ;; *) tar xzf "engine/$file" -C engine ;; esac
           find engine -name llama-server -type f | head -1 | tee engine/path
+          test -s engine/path
       - uses: actions/cache@v4
         with:
           path: model.gguf
