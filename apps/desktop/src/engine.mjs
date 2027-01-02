@@ -177,9 +177,9 @@ async function meta(file) {
 export async function fit(sizeBytes, file) {
   const hw = await hardware();
   const vramGB = Math.max(0, ...hw.gpus.map((g) => g.vramGB || 0));
-  /** @type {{ layers?: number, experts?: number, context?: number }} */
+  /** @type {{ layers?: number, experts?: number, context?: number, kvBytes?: number }} */
   const m = file ? await meta(file).catch(() => ({})) : {};
-  return { ...planLaunch({ sizeBytes, layers: m.layers, experts: m.experts, vramGB, ramGB: hw.ramGB, context: m.context }), vramGB, ramGB: hw.ramGB };
+  return { ...planLaunch({ sizeBytes, layers: m.layers, experts: m.experts, vramGB, ramGB: hw.ramGB, context: m.context, kvBytes: m.kvBytes }), vramGB, ramGB: hw.ramGB };
 }
 
 /** A split model Ollama has, under the names the engine looks for: links next to its own files, so nothing is copied. */
@@ -218,15 +218,20 @@ export async function ensure(id) {
     const file = m.parts ? await linkParts(m) : m.file;
     // Other apps use the graphics card too: count on what's free now, and when that's still too much, on less.
     const hw = await hardware();
-    /** @type {{ layers?: number, experts?: number, context?: number }} */
+    /** @type {{ layers?: number, experts?: number, context?: number, kvBytes?: number }} */
     const info = await meta(m.file).catch(() => ({}));
     let vramGB = Math.max(0, ...hw.gpus.map((g) => Math.min(g.vramGB || 0, g.freeGB ?? Infinity)));
+    let maxCtx;
     for (;;) {
+      const plan = planLaunch({ sizeBytes: m.size, layers: info.layers, experts: info.experts, context: info.context, kvBytes: info.kvBytes, vramGB, ramGB: hw.ramGB, maxCtx });
       try {
-        return await load(c, m, file, planLaunch({ sizeBytes: m.size, layers: info.layers, experts: info.experts, context: info.context, vramGB, ramGB: hw.ramGB }));
+        return await load(c, m, file, plan);
       } catch (e) {
-        if (!e.memory || vramGB <= 0) throw e;
-        vramGB = Math.max(0, vramGB - 3);
+        if (!e.memory) throw e;
+        // Out of memory: first a smaller context (what every version before 0.8.4 used), then less on the card.
+        if (plan.ctx > 16384) maxCtx = 16384;
+        else if (vramGB > 0) vramGB = Math.max(0, vramGB - 3);
+        else throw e;
       }
     }
   })();

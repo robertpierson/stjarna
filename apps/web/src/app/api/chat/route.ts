@@ -1,6 +1,7 @@
 import { coolFor, fallbackModel, getProvider, languageModel, ProviderError, thinkingOptions } from "@moonc/core";
 import { contextSize, fitMessages, guessedBudget, learnRatio, LETTERS_PER_TOKEN, rememberSize, requestFromError, shorten, sizeFromError, tokenRatio, tokensOf } from "@/lib/fit-context";
 import { fileTools, readGrants } from "@/lib/local-files";
+import { answerSoFar, goOnNote, goOn } from "@/lib/go-on";
 import { APICallError, convertToModelMessages, isStepCount, jsonSchema, tool, type ToolSet, createUIMessageStreamResponse, streamText, toUIMessageStream, type UIMessage } from "ai";
 import { localSeesPictures, screenshotsAsImages } from "@/lib/screen-for-local";
 import { readConnection } from "@/lib/server-guard";
@@ -109,6 +110,12 @@ function readModTools(v: unknown): ToolSet {
     out[t.name] = tool({ description: String(t.description ?? "").slice(0, 500), inputSchema: jsonSchema(t.inputSchema) });
   }
   return out;
+}
+
+/** The words of the person's latest message. */
+function lastText(messages: unknown[]): string {
+  const m = [...(messages as UIMessage[])].reverse().find((x) => x?.role === "user");
+  return (m?.parts ?? []).flatMap((p) => (p.type === "text" ? [p.text] : [])).join("\n");
 }
 
 // Thin streaming proxy: the key arrives with the request, is used for this one call, and is never stored or logged.
@@ -222,21 +229,34 @@ export async function POST(req: Request) {
       guessed = fixed + tokensOf(out);
       return out;
     };
+    const sent = messages;
     messages = fit(messages);
-    const result = streamText({
-      model: pool
-        ? (fallbackModel(
-            pool.map((p) => languageModel(p.connection, p.modelId)) as never[],
-            (i) => (answeredBy = pool[i]),
-            (i, e) => pool[i].id && skipped.push({ id: pool[i].id, wait: coolFor(e) }),
-          ) as ReturnType<typeof languageModel>)
-        : languageModel(c, body.modelId),
+    const model = pool
+      ? (fallbackModel(
+          pool.map((p) => languageModel(p.connection, p.modelId)) as never[],
+          (i) => (answeredBy = pool[i]),
+          (i, e) => pool[i].id && skipped.push({ id: pool[i].id, wait: coolFor(e) }),
+        ) as ReturnType<typeof languageModel>)
+      : languageModel(c, body.modelId);
+    const common = {
+      model,
       // Claude keeps what it already read for a few minutes, so a long chat costs about a tenth to read again.
       ...(think.providerOptions || c.providerId === "anthropic" ? { providerOptions: (c.providerId === "anthropic" ? { anthropic: { ...think.providerOptions?.anthropic, cacheControl: { type: "ephemeral" } } } : think.providerOptions) as never } : {}),
       instructions,
       temperature: typeof body.temperature === "number" && !think.noTemperature ? Math.min(2, Math.max(0, body.temperature)) : undefined,
-      messages,
       abortSignal: req.signal,
+    };
+    const learn = (error: unknown) => {
+      // Learn the real size from the engine's refusal, so the next request fits.
+      const said = `${error instanceof Error ? error.message : String(error)} ${String((error as { responseBody?: unknown })?.responseBody ?? "")}`;
+      const size = local ? sizeFromError(said) : undefined;
+      if (size) rememberSize(c.providerId, body.modelId, size);
+      const real = local ? requestFromError(said) : undefined;
+      if (real && guessed) learnRatio(c.providerId, body.modelId, real, guessed);
+    };
+    const result = streamText({
+      ...common,
+      messages,
       ...(memory ? { prepareStep: ({ messages: now }: { messages: typeof messages }) => ({ messages: fit(now) }) } : {}),
       ...(hasTools ? { tools, toolApproval: { ...mcp?.approval, ...google?.approval, ...slack?.approval, ...files?.approval }, stopWhen: isStepCount(body.research || desktopComputer || body.code ? 40 : 8) } : {}),
       onEnd: async () => {
@@ -244,35 +264,50 @@ export async function POST(req: Request) {
       },
       onError: async ({ error }: { error: unknown }) => {
         await mcp?.close();
-        // Learn the real size from the engine's refusal, so the next request fits.
-        const said = `${error instanceof Error ? error.message : String(error)} ${String((error as { responseBody?: unknown })?.responseBody ?? "")}`;
-        const size = local ? sizeFromError(said) : undefined;
-        if (size) rememberSize(c.providerId, body.modelId, size);
-        const real = local ? requestFromError(said) : undefined;
-        if (real && guessed) learnRatio(c.providerId, body.modelId, real, guessed);
+        learn(error);
       },
     });
 
-    return createUIMessageStreamResponse({
-      stream: toUIMessageStream({
-        stream: result.stream,
-        sendReasoning: true,
-        messageMetadata: ({ part }) =>
-          part.type === "finish"
-            ? {
-                usage: part.totalUsage,
-                modelId: answeredBy ? answeredBy.modelId : body.modelId,
-                ...(skipped.length ? { skipped } : {}),
-                ...(answeredBy ? { answeredBy: `${getProvider(answeredBy.connection.providerId).name}, ${answeredBy.modelId}` } : {}),
-                ...(typeof body.autoTask === "string" && /^[a-z]{3,12}$/.test(body.autoTask) ? { autoTask: body.autoTask } : {}),
-                createdAt: Date.now(),
-              }
-            : part.type === "start" && mcp?.errors.length
-              ? { connectorErrors: mcp.errors }
-              : undefined,
-        onError: (e) => friendlyError(e),
-      }),
-    });
+    const messageMetadata = ({ part }: { part: { type: string; totalUsage?: unknown } }) =>
+      part.type === "finish"
+        ? {
+            usage: part.totalUsage,
+            modelId: answeredBy ? answeredBy.modelId : body.modelId,
+            ...(skipped.length ? { skipped } : {}),
+            ...(answeredBy ? { answeredBy: `${getProvider(answeredBy.connection.providerId).name}, ${answeredBy.modelId}` } : {}),
+            ...(typeof body.autoTask === "string" && /^[a-z]{3,12}$/.test(body.autoTask) ? { autoTask: body.autoTask } : {}),
+            createdAt: Date.now(),
+          }
+        : part.type === "start" && mcp?.errors.length
+          ? { connectorErrors: mcp.errors }
+          : undefined;
+    const first = toUIMessageStream({ stream: result.stream, sendReasoning: true, messageMetadata, onError: (e) => friendlyError(e) });
+    if (!memory) return createUIMessageStreamResponse({ stream: first });
+
+    // A model on this PC can fill its memory in the middle of a long answer. Then it's given room and goes on with the
+    // same answer, as often as it takes (see lib/go-on.ts).
+    const request = lastText(body.messages);
+    const stepsSoFar = async () => {
+      try {
+        const done = (await result.response).messages;
+        // The tools it used stay; its cut answer is sent back separately, start and end.
+        return done.filter((m, i) => !(i === done.length - 1 && m.role === "assistant"));
+      } catch {
+        return [];
+      }
+    };
+    const next = async (soFar: string) => {
+      const room = Math.max(512, guessedBudget(memory, tokenRatio(c.providerId, body.modelId)) - fixed);
+      const answer = answerSoFar(soFar, Math.floor(room * 0.45 * LETTERS_PER_TOKEN));
+      const note = goOnNote(soFar, request);
+      const extra = tokensOf(answer) + tokensOf(note);
+      const base = fitMessages([...sent, ...(await stepsSoFar())], guessedBudget(memory, tokenRatio(c.providerId, body.modelId)), fixed + extra).messages;
+      const more = [...base, ...(soFar ? [{ role: "assistant" as const, content: answer }] : []), { role: "user" as const, content: note }];
+      guessed = fixed + tokensOf(more);
+      const part = streamText({ ...common, messages: more, onError: async ({ error }: { error: unknown }) => learn(error) });
+      return toUIMessageStream({ stream: part.stream, sendReasoning: false, sendStart: false, messageMetadata, onError: (e) => friendlyError(e) });
+    };
+    return createUIMessageStreamResponse({ stream: goOn({ first, next }) });
   } catch (e) {
     return Response.json({ error: friendlyError(e) }, { status: 400 });
   }
