@@ -1787,7 +1787,7 @@ export function ChatView({
             type="button"
             size="sm"
             variant="outline"
-            className="pointer-events-auto glass-pop absolute -top-12 left-1/2 -translate-x-1/2 rounded-full shadow-sm"
+            className="pointer-events-auto absolute -top-12 left-1/2 -translate-x-1/2 rounded-full border bg-background shadow-md"
             onClick={() => {
               pinned.current = true;
               setAway(false);

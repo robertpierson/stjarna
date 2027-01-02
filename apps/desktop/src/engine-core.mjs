@@ -130,19 +130,49 @@ export function readGgufMeta(buf) {
     layers: Number(k("block_count") ?? 0) || undefined,
     experts: Number(k("expert_count") ?? 0) || undefined,
     context: Number(k("context_length") ?? 0) || undefined,
+    ...kvOf(k),
   };
+}
+
+/** What one token of context costs in memory, from the model's attention shape (when the header says). */
+function kvOf(k) {
+  const layers = Number(k("block_count") ?? 0);
+  const kvHeads = Number(k("attention.head_count_kv") ?? k("attention.head_count") ?? 0);
+  const headDim = Number(k("attention.key_length") ?? 0) || Number(k("embedding_length") ?? 0) / Number(k("attention.head_count") ?? 1);
+  // Keys and values, 2 bytes each. Models that mix in other kinds of layers need less; this errs on the safe side.
+  const bytes = 2 * layers * kvHeads * headDim * 2;
+  return bytes > 0 && Number.isFinite(bytes) ? { kvBytes: Math.round(bytes) } : {};
+}
+
+/** The context sizes tried, biggest first. More lets a long answer or a long chat go further before making room. */
+export const CONTEXTS = [32768, 24576, 16384];
+
+/**
+ * How big a context to give a model here: as big as the model was made for, up to 32k, while its memory stays a modest
+ * share of the graphics card (so the model itself keeps running fast) and everything still fits.
+ */
+export function pickContext({ size, context, kvBytes, vramGB, ramGB, maxCtx = CONTEXTS[0] }) {
+  const GB = 1024 ** 3;
+  const want = Math.min(context || 8192, maxCtx);
+  const per = kvBytes || 96 * 1024; // a typical mid-size model, when the header doesn't say
+  const kv = (ctx) => 0.5 + (ctx * per) / GB;
+  const share = vramGB ? vramGB * 0.35 : (ramGB || 0) * 0.12;
+  for (const ctx of CONTEXTS) {
+    if (ctx > want) continue;
+    if (ctx === CONTEXTS.at(-1) || (kv(ctx) <= share && size + kv(ctx) + 2 <= (ramGB || 0) + (vramGB || 0))) return { ctx, kvGB: kv(ctx) };
+  }
+  return { ctx: want, kvGB: kv(want) };
 }
 
 /**
  * How to run a model on this PC: all of it on the graphics card when it fits; for mixture-of-experts models, keep the
  * experts of some layers in system memory (fast on modern CPUs); for others, put as many layers on the card as fit.
  */
-/** @param {{ sizeBytes: number, layers?: number, experts?: number, vramGB?: number, ramGB?: number, context?: number }} o */
-export function planLaunch({ sizeBytes, layers, experts, vramGB, ramGB, context }) {
+/** @param {{ sizeBytes: number, layers?: number, experts?: number, vramGB?: number, ramGB?: number, context?: number, kvBytes?: number, maxCtx?: number }} o */
+export function planLaunch({ sizeBytes, layers, experts, vramGB, ramGB, context, kvBytes, maxCtx }) {
   const GB = 1024 ** 3;
   const size = sizeBytes / GB;
-  const ctx = Math.min(context || 8192, 16384);
-  const kvGB = 0.5 + ctx / 16384; // room for the context and the engine's own buffers
+  const { ctx, kvGB } = pickContext({ size, context, kvBytes, vramGB, ramGB, maxCtx }); // room for the context and the engine's own buffers
   const vram = Math.max(0, (vramGB || 0) - kvGB - 0.6);
   const fitsRam = size + 2 <= (ramGB || 0) + vram;
   if (!vramGB) return { gpuLayers: 0, cpuMoe: 0, ctx, where: "cpu", fits: fitsRam };

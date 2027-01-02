@@ -8,7 +8,9 @@ import path from "node:path";
 import { oldExeFor } from "./shortcuts.mjs";
 
 export const RUN_KEY = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run";
-export const ADMIN_TASK = "MoonlightC";
+/** The start-as-administrator task. Up to 0.8.3 it was called by the app's first name; it's renamed with one "Yes". */
+export const ADMIN_TASK = "Stjarna";
+export const OLD_ADMIN_TASK = "MoonlightC";
 
 /** The lines of `reg query <key>`: each value's name, type and data. */
 export function parseRegQuery(out) {
@@ -36,9 +38,18 @@ export const taskStartsOld = (xml, oldExe) => {
   return !!m && m[1].toLowerCase() === oldExe.toLowerCase();
 };
 
+/**
+ * The old task, under the new name and starting the new program file, with its sign-in trigger, rights and settings
+ * kept. The new one is made first and the old one removed only once the new one is there, so a stop halfway never
+ * leaves neither.
+ */
 export const repairTaskScript = (exe) => {
   const q = (s) => `'${s.replace(/'/g, "''")}'`;
-  return `Set-ScheduledTask -TaskName ${ADMIN_TASK} -Action (New-ScheduledTaskAction -Execute ${q(exe)} -Argument '--hidden') | Out-Null`;
+  return [
+    `$old = Get-ScheduledTask -TaskName ${OLD_ADMIN_TASK} -ErrorAction Stop`,
+    `Register-ScheduledTask -TaskName ${ADMIN_TASK} -Action (New-ScheduledTaskAction -Execute ${q(exe)} -Argument '--hidden') -Trigger $old.Triggers -Principal $old.Principal -Settings $old.Settings -Force | Out-Null`,
+    `if (Get-ScheduledTask -TaskName ${ADMIN_TASK} -ErrorAction SilentlyContinue) { Unregister-ScheduledTask -TaskName ${OLD_ADMIN_TASK} -Confirm:$false }`,
+  ].join("\n");
 };
 
 const run = (file, args, opts = {}) =>
@@ -57,15 +68,18 @@ export async function moveFromOldName({ exe, dataDir, elevated, setLoginItem, lo
     const ok = await run("reg.exe", ["add", RUN_KEY, "/v", v.name, "/t", v.type, "/d", v.data, "/f"]);
     log(`open at sign-in ${v.name}: ${ok ? "now starts Stjarna.exe" : "couldn't be changed"}`);
   }
-  // Start as administrator: a task only an administrator can change, so this asks Windows once.
-  const xml = await run("schtasks.exe", ["/query", "/tn", ADMIN_TASK, "/xml"]);
-  if (!xml || !taskStartsOld(decodeText(xml), oldExe)) return;
+  // Start as administrator: a task only an administrator can change, so this asks Windows once, to give it the new
+  // name and the new program file.
+  const xml = await run("schtasks.exe", ["/query", "/tn", OLD_ADMIN_TASK, "/xml"]);
+  if (!xml) return;
   const asked = path.join(dataDir, "rename-task-asked");
   if (fs.existsSync(asked)) return;
   fs.writeFileSync(asked, new Date().toISOString());
   const r = await elevated(repairTaskScript(exe));
   const after = await run("schtasks.exe", ["/query", "/tn", ADMIN_TASK, "/xml"]);
-  if (r.ok && after && !taskStartsOld(decodeText(after), oldExe)) return log("start as administrator now starts Stjarna.exe");
+  const left = await run("schtasks.exe", ["/query", "/tn", OLD_ADMIN_TASK, "/xml"]);
+  if (r.ok && after && taskStartsOld(decodeText(after), exe) && !left) return log("start as administrator now starts Stjarna.exe, under the name Stjarna");
+  if (left && !taskStartsOld(decodeText(left), oldExe)) return log("start as administrator keeps its old name for now");
   // Without the "Yes" the task would start nothing at sign-in. The normal start at sign-in keeps Stjarna coming back.
   setLoginItem();
   log("start as administrator still pointed at MoonlightC.exe, so Stjarna opens at sign-in the normal way");

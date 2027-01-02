@@ -32,7 +32,9 @@ test("the start-as-administrator task is seen as old only when it starts the old
   assert.equal(decodeText(Buffer.from("plain")), "plain");
 });
 
-test("the repair script only changes what the task starts, with the path quoted", () => {
-  const s = repairTaskScript("C:\\Users\\o'brien\\Stjarna.exe");
-  assert.equal(s, "Set-ScheduledTask -TaskName MoonlightC -Action (New-ScheduledTaskAction -Execute 'C:\\Users\\o''brien\\Stjarna.exe' -Argument '--hidden') | Out-Null");
+test("the repair script gives the task the new name and program file, keeps its trigger, rights and settings, and removes the old one last", () => {
+  const s = repairTaskScript("C:\\Users\\o'brien\\Stjarna.exe").split("\n");
+  assert.equal(s[0], "$old = Get-ScheduledTask -TaskName MoonlightC -ErrorAction Stop");
+  assert.equal(s[1], "Register-ScheduledTask -TaskName Stjarna -Action (New-ScheduledTaskAction -Execute 'C:\\Users\\o''brien\\Stjarna.exe' -Argument '--hidden') -Trigger $old.Triggers -Principal $old.Principal -Settings $old.Settings -Force | Out-Null");
+  assert.equal(s[2], "if (Get-ScheduledTask -TaskName Stjarna -ErrorAction SilentlyContinue) { Unregister-ScheduledTask -TaskName MoonlightC -Confirm:$false }");
 });

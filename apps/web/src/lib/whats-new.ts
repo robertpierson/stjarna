@@ -2,10 +2,16 @@
 // Newer entries follow the owner's house style: short, active, "you", no dashes or semicolons.
 export const WHATS_NEW: { version: string; date: string; title?: string; items: string[] }[] = [
   {
-    version: "0.8.3",
+    version: "0.8.4",
     date: "January 2, 2027",
-    title: "Skills, tab notes and Stjarna everywhere",
+    title: "Long answers keep going, and Stjarna everywhere",
     items: [
+      "When a model on your PC fills its memory in the middle of an answer, Stjarna compacts and the same answer carries on from the exact spot, as often as it takes. You can leave it writing overnight.",
+      "A file longer than the model's whole memory keeps going too: the model gets its start and its latest lines each time.",
+      "While it makes room, the answer says so. If it truly can't go on, it tells you why instead of stopping.",
+      "On a PC with room to spare, models get twice the memory (32k instead of 16k), so they go further before they need to compact.",
+      "Prices like $0.15 show as written instead of turning into math.",
+      "The start-as-administrator task and the terminal command are called Stjarna now.",
       "The first time you open Chat, Cloud or Orbit, a short note says what it's for. Point at a tab to see it again.",
       "Add skills in the standard SKILL.md format from a folder on your computer, in Settings, Mods. A link to a skill folder on GitHub works too.",
       "The AI can read a skill's other files, such as its references and templates. It never runs a skill's scripts.",

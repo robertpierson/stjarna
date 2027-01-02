@@ -52,6 +52,8 @@ function s(t) { const x = Buffer.from(t); return Buffer.concat([u64(x.length), x
 test("reads a model's shape from its GGUF header", () => {
   const meta = readGgufMeta(gguf({ "general.architecture": "qwen3moe", "general.name": "Qwen", "qwen3moe.block_count": 48, "qwen3moe.expert_count": 128, "qwen3moe.context_length": 40960 }));
   assert.deepEqual(meta, { arch: "qwen3moe", name: "Qwen", layers: 48, experts: 128, context: 40960 });
+  const shaped = readGgufMeta(gguf({ "general.architecture": "qwen3moe", "qwen3moe.block_count": 48, "qwen3moe.attention.head_count": 32, "qwen3moe.attention.head_count_kv": 4, "qwen3moe.attention.key_length": 128 }));
+  assert.equal(shaped.kvBytes, 2 * 48 * 4 * 128 * 2);
   assert.equal(readGgufMeta(Buffer.from("nope")), undefined);
 });
 
@@ -66,6 +68,21 @@ test("a 20 GB mixture-of-experts model on a 12 GB card keeps some experts in sys
   assert.ok(!launchArgs("m.gguf", 39391, p).includes("--mmproj"));
   const seen = launchArgs("m.gguf", 39391, p, "mmproj-m.gguf");
   assert.equal(seen[seen.indexOf("--mmproj") + 1], "mmproj-m.gguf");
+});
+
+test("a PC with room gives the model a 32k context, and a small one keeps 16k", () => {
+  // Shawn's PC: RTX 4070 (12 GB), 32 GB of memory, a 20 GB mixture-of-experts model made for 40k.
+  const big = planLaunch({ sizeBytes: 20 * 1024 ** 3, layers: 48, experts: 128, vramGB: 12, ramGB: 32, context: 40960, kvBytes: 98304 });
+  assert.equal(big.ctx, 32768);
+  assert.ok(big.cpuMoe > 0 && big.fits);
+  // After running out of memory once, it goes back to 16k.
+  assert.equal(planLaunch({ sizeBytes: 20 * 1024 ** 3, layers: 48, experts: 128, vramGB: 12, ramGB: 32, context: 40960, kvBytes: 98304, maxCtx: 16384 }).ctx, 16384);
+  // A model made for 8k stays at 8k; a 6 GB card or a PC without one keeps 16k.
+  assert.equal(planLaunch({ sizeBytes: 4 * 1024 ** 3, vramGB: 12, ramGB: 32, context: 8192 }).ctx, 8192);
+  assert.equal(planLaunch({ sizeBytes: 4 * 1024 ** 3, vramGB: 6, ramGB: 16, context: 131072, kvBytes: 131072 }).ctx, 16384);
+  assert.equal(planLaunch({ sizeBytes: 4 * 1024 ** 3, ramGB: 16, context: 131072, kvBytes: 131072 }).ctx, 16384);
+  // Plenty of memory and no card: 32k.
+  assert.equal(planLaunch({ sizeBytes: 2 * 1024 ** 3, ramGB: 64, context: 131072, kvBytes: 57344 }).ctx, 32768);
 });
 
 test("a small model goes all on the card; a dense big one splits layers", () => {

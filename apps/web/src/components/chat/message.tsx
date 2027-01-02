@@ -407,6 +407,8 @@ export function Message({
                 <ConnectorCall key={i} part={p as unknown as ConnectorPart} onApproval={onApproval} />
               ) : p.type === "text" ? (
                 <Markdown key={i} text={p.text} streaming={streaming} />
+              ) : p.type === "data-keepgoing" ? (
+                <GoingOn key={i} data={(p as unknown as { data: GoingOnData }).data} streaming={streaming} />
               ) : null;
               if (!g.steps) return renderPart(g.items[0][0], g.items[0][1]);
               const live = streaming && gi === all.length - 1;
@@ -514,4 +516,20 @@ function autoLabel(m: { autoTask: string; modelId?: string }) {
   const task = TASKS.find((t) => t.id === m.autoTask)?.name ?? m.autoTask;
   const name = getState().connections.flatMap((c) => c.models).find((x) => x.id === m.modelId)?.name ?? m.modelId;
   return `Auto: ${task}${name ? `, ${name}` : ""}`;
+}
+
+type GoingOnData = { state: "compacting" | "done" | "stopped"; rounds: number; why?: string };
+
+/** A long answer that filled a model's memory and was carried on: while it happens, and how often it did afterwards. */
+function GoingOn({ data, streaming }: { data: GoingOnData; streaming: boolean }) {
+  if (data.state === "stopped") return null; // the answer itself says why it stopped
+  const live = streaming && data.state === "compacting";
+  return (
+    <p role="status" className="mb-2 flex items-center gap-1.5 text-xs text-muted-foreground">
+      {live ? <Loader2 className="size-3.5 animate-spin" /> : <ListChecks className="size-3.5" />}
+      {live
+        ? `Memory full: compacting and carrying on${data.rounds > 1 ? ` (part ${data.rounds + 1})` : ""}`
+        : `Compacted ${data.rounds === 1 ? "once" : `${data.rounds} times`} while writing, so the answer could go on.`}
+    </p>
+  );
 }

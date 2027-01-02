@@ -6,6 +6,7 @@ import { mermaid } from "@streamdown/mermaid";
 import { useState, type ReactNode } from "react";
 import { Streamdown, type Components, type MermaidErrorComponentProps } from "streamdown";
 import { reachesOut } from "@/lib/diagram";
+import { escapeMoney } from "@/lib/money-text";
 import "katex/dist/katex.min.css";
 import "streamdown/styles.css";
 
@@ -78,7 +79,7 @@ const pictures = { img: Picture, picture: ({ children }: { children?: ReactNode 
 export default function Markdown({ text, streaming, untrusted }: { text: string; streaming: boolean; untrusted?: boolean }) {
   return (
     <Streamdown plugins={untrusted ? words : plugins} components={pictures} mermaid={drawing} isAnimating={streaming} className="min-w-0 [&_:not(pre)>code]:[overflow-wrap:anywhere]">
-      {text}
+      {escapeMoney(text)}
     </Streamdown>
   );
 }

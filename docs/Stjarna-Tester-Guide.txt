@@ -1,4 +1,4 @@
-MOONLIGHTC TESTER GUIDE
+STJARNA TESTER GUIDE
 About 20 minutes. If something breaks, send a screenshot and one line on what you clicked.
 
 BEFORE YOU START: GET A FREE AI KEY (2 min)
@@ -30,8 +30,8 @@ BEFORE YOU START: GET A FREE AI KEY (2 min)
 1. On the website's Download page, click "Download the extension" and unzip it.
 2. In Chrome go to chrome://extensions, turn on "Developer mode" (top right),
    click "Load unpacked", and pick the unzipped folder.
-3. Open any website, click the MoonlightC icon, choose "Share this tab".
-4. In MoonlightC ask: "What's on the tab I shared?"
+3. Open any website, click the Stjarna icon, choose "Share this tab".
+4. In Stjarna ask: "What's on the tab I shared?"
 
 WHAT TO SEND BACK
 - Your device (Windows, Mac, phone) and browser.

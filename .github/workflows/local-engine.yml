@@ -1,0 +1,74 @@
+name: Local engine
+# A long answer on a real local model: llama.cpp's server (the engine Stjarna runs on a PC) with a small memory, asked
+# through Stjarna's chat route for a file several times longer than that memory.
+on:
+  pull_request:
+    paths:
+      - apps/web/src/app/api/chat/**
+      - apps/web/src/lib/go-on.ts
+      - apps/web/src/lib/fit-context.ts
+      - .github/workflows/local-engine.yml
+      - .github/scripts/engine-long-answer.mjs
+      - .github/scripts/engine-url.mjs
+  workflow_dispatch:
+
+jobs:
+  long-answer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Smaller instruct models (Qwen2.5 1.5B and 3B) shortened the table on purpose, which tests nothing here.
+          - model: qwen3-1.7b (no thinking)
+            url: https://huggingface.co/Qwen/Qwen3-1.7B-GGUF/resolve/main/Qwen3-1.7B-Q8_0.gguf
+            ctx: 2048
+            rows: 400
+            flags: --reasoning-budget 0
+          - model: qwen3-1.7b (thinks first)
+            url: https://huggingface.co/Qwen/Qwen3-1.7B-GGUF/resolve/main/Qwen3-1.7B-Q8_0.gguf
+            ctx: 4096
+            rows: 700
+    name: ${{ matrix.model }}, ${{ matrix.ctx }} tokens
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @moonc/web build
+      - name: Get llama.cpp's server (the build Stjarna downloads for Linux)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          read url file < <(node .github/scripts/engine-url.mjs)
+          echo "$url"
+          mkdir -p engine && curl -sSL --fail "$url" -o "engine/$file"
+          case "$file" in *.zip) unzip -q "engine/$file" -d engine ;; *) tar xzf "engine/$file" -C engine ;; esac
+          find engine -name llama-server -type f | head -1 | tee engine/path
+          test -s engine/path
+      - uses: actions/cache@v4
+        with:
+          path: model.gguf
+          key: model-${{ matrix.url }}
+      - name: Get the model
+        run: test -s model.gguf || curl -sSL --fail "${{ matrix.url }}" -o model.gguf
+      - name: Start the engine with a small memory
+        run: |
+          bin=$(cat engine/path)
+          chmod +x "$bin"
+          (cd "$(dirname "$bin")" && LD_LIBRARY_PATH=. ./llama-server -m "$GITHUB_WORKSPACE/model.gguf" --host 127.0.0.1 --port 39391 -c ${{ matrix.ctx }} --jinja ${{ matrix.flags }} > "$GITHUB_WORKSPACE/engine.log" 2>&1 &)
+          for i in $(seq 1 120); do curl -sf http://127.0.0.1:39391/health && break; sleep 1; done
+          curl -s http://127.0.0.1:39391/props | head -c 400; echo
+      - name: Start Stjarna's web app as the desktop app runs it
+        working-directory: apps/web
+        run: |
+          (MOONC_DESKTOP=1 PORT=3000 pnpm start > "$GITHUB_WORKSPACE/web.log" 2>&1 &)
+          for i in $(seq 1 60); do curl -sf -o /dev/null http://127.0.0.1:3000/ && break; sleep 1; done
+      - name: Ask for a file several times longer than the memory
+        run: node .github/scripts/engine-long-answer.mjs http://127.0.0.1:3000 ${{ matrix.rows }} ${{ matrix.ctx }}
+      - if: always()
+        run: tail -n 60 engine.log; tail -n 40 web.log

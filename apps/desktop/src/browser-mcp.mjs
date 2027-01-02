@@ -22,7 +22,7 @@ const INSTRUCTIONS =
 export function startBrowserMcp(call) {
   const token = crypto.randomBytes(32).toString("hex");
   const answer = async ({ method, params }) => {
-    if (method === "initialize") return { protocolVersion: params?.protocolVersion ?? "2025-06-18", capabilities: { tools: {} }, serverInfo: { name: "moonlightc", version: "1" }, instructions: INSTRUCTIONS };
+    if (method === "initialize") return { protocolVersion: params?.protocolVersion ?? "2025-06-18", capabilities: { tools: {} }, serverInfo: { name: "stjarna", version: "1" }, instructions: INSTRUCTIONS };
     if (method === "ping") return {};
     if (method === "tools/list") return { tools: TOOLS };
     if (method === "tools/call" && TOOLS.some((t) => t.name === params?.name)) {
@@ -54,7 +54,7 @@ export function startBrowserMcp(call) {
     srv.listen(0, "127.0.0.1", () => {
       const { port } = /** @type {import("node:net").AddressInfo} */ (srv.address());
       resolve({
-        config: { mcpServers: { moonlightc: { type: "http", url: `http://127.0.0.1:${port}/mcp`, headers: { Authorization: `Bearer ${token}` } } } },
+        config: { mcpServers: { stjarna: { type: "http", url: `http://127.0.0.1:${port}/mcp`, headers: { Authorization: `Bearer ${token}` } } } },
         close: () => (srv.close(), srv.closeAllConnections()),
       });
     });

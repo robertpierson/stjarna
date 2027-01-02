@@ -601,7 +601,7 @@ else{process.stdin.resume();process.stdin.on("end",async()=>{
   const at=a.indexOf("--mcp-config");
   const mode=a[a.indexOf("--permission-mode")+1];
   if(at<0)return console.log(JSON.stringify({type:"result",subtype:"success",result:"no tools "+mode}));
-  const {url,headers}=JSON.parse(fs.readFileSync(a[at+1],"utf8")).mcpServers.moonlightc;
+  const {url,headers}=JSON.parse(fs.readFileSync(a[at+1],"utf8")).mcpServers.stjarna;
   const r=await fetch(url,{method:"POST",headers:{"content-type":"application/json",...headers},body:JSON.stringify({jsonrpc:"2.0",id:1,method:"tools/call",params:{name:"browser_read",arguments:{}}})}).then(r=>r.json());
   console.log(JSON.stringify({type:"result",subtype:"success",result:mode+" "+a[at+1]+" "+r.result.content[0].text}));
 })}`,
@@ -640,7 +640,7 @@ else{process.stdin.resume();process.stdin.on("end",async()=>{
   }
 });
 
-test("moonlightc in a terminal answers with the app's own models", async () => {
+test("stjarna in a terminal answers with the app's own models", async () => {
   test.setTimeout(90_000);
   // A stand-in for the claude CLI that is signed in and repeats what it was asked.
   const bin = fs.mkdtempSync(path.join(os.tmpdir(), "moonc-fake-claude-"));

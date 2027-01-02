@@ -9,7 +9,7 @@ test("browser tools answer only with the secret, and pass calls on", async () =>
     if (args.text === "bad") throw new Error("No tab is shared.");
     return { clicked: "Say hi" };
   });
-  const { url, headers } = s.config.mcpServers.moonlightc;
+  const { url, headers } = s.config.mcpServers.stjarna;
   const post = (body, h = headers) => fetch(url, { method: "POST", headers: { "content-type": "application/json", ...h }, body: JSON.stringify(body) });
   try {
     assert.equal((await post({ id: 1, method: "tools/list" }, {})).status, 403);
