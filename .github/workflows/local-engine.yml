@@ -20,10 +20,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - model: qwen2.5-3b
-            url: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct-GGUF/resolve/main/qwen2.5-3b-instruct-q4_k_m.gguf
+          # Smaller instruct models (Qwen2.5 1.5B and 3B) shortened the table on purpose, which tests nothing here.
+          - model: qwen3-1.7b (no thinking)
+            url: https://huggingface.co/Qwen/Qwen3-1.7B-GGUF/resolve/main/Qwen3-1.7B-Q8_0.gguf
             ctx: 2048
             rows: 400
+            flags: --reasoning-budget 0
           - model: qwen3-1.7b (thinks first)
             url: https://huggingface.co/Qwen/Qwen3-1.7B-GGUF/resolve/main/Qwen3-1.7B-Q8_0.gguf
             ctx: 4096
@@ -58,7 +60,7 @@ jobs:
         run: |
           bin=$(cat engine/path)
           chmod +x "$bin"
-          (cd "$(dirname "$bin")" && LD_LIBRARY_PATH=. ./llama-server -m "$GITHUB_WORKSPACE/model.gguf" --host 127.0.0.1 --port 39391 -c ${{ matrix.ctx }} --jinja > "$GITHUB_WORKSPACE/engine.log" 2>&1 &)
+          (cd "$(dirname "$bin")" && LD_LIBRARY_PATH=. ./llama-server -m "$GITHUB_WORKSPACE/model.gguf" --host 127.0.0.1 --port 39391 -c ${{ matrix.ctx }} --jinja ${{ matrix.flags }} > "$GITHUB_WORKSPACE/engine.log" 2>&1 &)
           for i in $(seq 1 120); do curl -sf http://127.0.0.1:39391/health && break; sleep 1; done
           curl -s http://127.0.0.1:39391/props | head -c 400; echo
       - name: Start Stjarna's web app as the desktop app runs it
