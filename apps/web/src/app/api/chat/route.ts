@@ -1,8 +1,8 @@
 import { coolFor, fallbackModel, getProvider, languageModel, ProviderError, thinkingOptions } from "@moonc/core";
 import { contextSize, fitMessages, guessedBudget, learnRatio, LETTERS_PER_TOKEN, rememberSize, requestFromError, shorten, sizeFromError, tokenRatio, tokensOf } from "@/lib/fit-context";
 import { fileTools, readGrants } from "@/lib/local-files";
-import { answerSoFar, goOnNote, goOn } from "@/lib/go-on";
-import { APICallError, convertToModelMessages, isStepCount, jsonSchema, tool, type ToolSet, createUIMessageStreamResponse, streamText, toUIMessageStream, type UIMessage } from "ai";
+import { answerSoFar, beforeText, goOnNote, goOn } from "@/lib/go-on";
+import { APICallError, convertToModelMessages, isStepCount, jsonSchema, tool, type ToolSet, createUIMessageStreamResponse, streamText, toUIMessageStream, type UIMessage, type UIMessageChunk } from "ai";
 import { localSeesPictures, screenshotsAsImages } from "@/lib/screen-for-local";
 import { readConnection } from "@/lib/server-guard";
 import { discordTools, slackTools, spotifyTools, xTools } from "@/lib/account-tools";
@@ -296,19 +296,29 @@ export async function POST(req: Request) {
         return [];
       }
     };
-    const next = async (soFar: string) => {
+    // On Stjarna's engine the model simply carries on writing its own answer (it gets the answer so far as the start of
+    // its reply), which even small models do exactly. Elsewhere, or if the engine refuses that, it's asked to go on.
+    let prefill = c.providerId === "engine";
+    const next = async (soFar: string): Promise<ReadableStream<UIMessageChunk> | undefined> => {
       const room = Math.max(512, guessedBudget(memory, tokenRatio(c.providerId, body.modelId)) - fixed);
       const answer = answerSoFar(soFar, Math.floor(room * 0.45 * LETTERS_PER_TOKEN));
-      const note = goOnNote(soFar, request);
+      const asPrefill = prefill && !!soFar;
+      const note = asPrefill ? "" : goOnNote(soFar, request);
       const extra = tokensOf(answer) + tokensOf(note);
       const base = fitMessages([...sent, ...(await stepsSoFar())], guessedBudget(memory, tokenRatio(c.providerId, body.modelId)), fixed + extra).messages;
-      const more = [...base, ...(soFar ? [{ role: "assistant" as const, content: answer }] : []), { role: "user" as const, content: note }];
+      const more = [...base, ...(soFar ? [{ role: "assistant" as const, content: answer }] : []), ...(asPrefill ? [] : [{ role: "user" as const, content: note }])];
       guessed = fixed + tokensOf(more);
       // A model that thinks first would spend the room it just got on thinking again: on Stjarna's engine, the next part
       // is written without thinking (models whose template has no such switch ignore it).
       const noThinking = c.providerId === "engine" ? { providerOptions: { ...(common.providerOptions as object | undefined), engine: { chat_template_kwargs: { enable_thinking: false } } } as never } : {};
       const part = streamText({ ...common, ...noThinking, messages: more, onError: async ({ error }: { error: unknown }) => learn(error) });
-      return toUIMessageStream({ stream: part.stream, sendReasoning: false, sendStart: false, messageMetadata, onError: (e) => friendlyError(e) });
+      const ui = toUIMessageStream({ stream: part.stream, sendReasoning: false, sendStart: false, messageMetadata, onError: (e) => friendlyError(e) });
+      if (!asPrefill) return ui;
+      const looked = await beforeText(ui);
+      if (!looked.refused) return looked.stream;
+      // This engine or model won't carry on a reply: ask it to go on instead, from now on.
+      prefill = false;
+      return next(soFar);
     };
     return createUIMessageStreamResponse({ stream: goOn({ first, next }) });
   } catch (e) {

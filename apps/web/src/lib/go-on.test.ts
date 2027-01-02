@@ -1,6 +1,6 @@
 import type { UIMessageChunk } from "ai";
 import { describe, expect, it } from "vitest";
-import { answerSoFar, goOn, goOnNote, joiner, openFence } from "./go-on";
+import { answerSoFar, beforeText, goOn, goOnNote, joiner, openFence } from "./go-on";
 
 const join = (before: string, ...deltas: string[]) => {
   const j = joiner(before);
@@ -189,5 +189,18 @@ describe("one answer in as many parts as it takes", () => {
     const cs = await read(goOn({ first: stream([{ type: "start" } as UIMessageChunk, { type: "error", errorText: "boom" } as UIMessageChunk]), next: async () => undefined }));
     expect(cs.some((c) => c.type === "error")).toBe(true);
     expect(cs.at(-1)?.type).toBe("finish");
+  });
+});
+
+describe("seeing whether a part was refused before it began", () => {
+  it("passes a part that writes through whole", async () => {
+    const chunks = part("a", "Some text that goes on.", "stop");
+    const looked = await beforeText(stream(chunks));
+    expect(looked.refused).toBeUndefined();
+    expect(await read(looked.stream)).toEqual(chunks);
+  });
+  it("tells a refusal", async () => {
+    const looked = await beforeText(stream([{ type: "start-step" } as UIMessageChunk, { type: "error", errorText: "Assistant response prefill is incompatible" } as UIMessageChunk]));
+    expect(looked.refused).toContain("prefill");
   });
 });

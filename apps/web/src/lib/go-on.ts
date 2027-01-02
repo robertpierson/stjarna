@@ -335,3 +335,44 @@ export function goOn({ first, next, maxRounds = MAX_ROUNDS }: KeepGoing): Readab
     },
   });
 }
+
+/**
+ * Reads a part's stream up to its first text (or its end) without losing anything, to see whether it was refused
+ * before it began. `refused` is the error text if it ended in an error with no text first.
+ */
+export async function beforeText(stream: ReadableStream<Chunk>): Promise<{ refused?: string; stream: ReadableStream<Chunk> }> {
+  const reader = stream.getReader();
+  const seen: Chunk[] = [];
+  let done = false;
+  for (;;) {
+    const r = await reader.read();
+    if (r.done) {
+      done = true;
+      break;
+    }
+    seen.push(r.value);
+    if (r.value.type === "text-delta" || r.value.type === "finish") break;
+    if (r.value.type === "error") {
+      reader.releaseLock();
+      return { refused: r.value.errorText, stream: replay(seen, undefined) };
+    }
+  }
+  return { stream: replay(seen, done ? undefined : reader) };
+}
+function replay(seen: Chunk[], rest: ReadableStreamDefaultReader<Chunk> | undefined): ReadableStream<Chunk> {
+  return new ReadableStream<Chunk>({
+    start(c) {
+      for (const x of seen) c.enqueue(x);
+      if (!rest) c.close();
+    },
+    async pull(c) {
+      if (!rest) return;
+      const r = await rest.read();
+      if (r.done) c.close();
+      else c.enqueue(r.value);
+    },
+    cancel(reason) {
+      return rest?.cancel(reason);
+    },
+  });
+}
