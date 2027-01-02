@@ -48,7 +48,8 @@ export function startCliHost({ file, send }) {
   return { reply, close: () => srv.close() };
 }
 
-/** Puts `stjarna` (and `moonlightc`, its first name) on the PATH: Windows already lists this folder for every user, so no settings change. */
+/** Puts `stjarna` on the PATH: Windows already lists this folder for every user, so no settings change. The command
+ * an earlier version made under the app's first name is taken away (only when it's ours). */
 export function installCommand() {
   if (process.platform !== "win32" || !process.env.LOCALAPPDATA) return;
   const dir = path.join(process.env.LOCALAPPDATA, "Microsoft", "WindowsApps");
@@ -56,9 +57,9 @@ export function installCommand() {
   const text = `@echo off\r\nsetlocal\r\nset ELECTRON_RUN_AS_NODE=1\r\n"${process.execPath}" "${cli}" %*\r\n`;
   try {
     if (!fs.existsSync(dir)) return;
-    for (const name of ["stjarna.cmd", "moonlightc.cmd"]) {
-      const target = path.join(dir, name);
-      if (!fs.existsSync(target) || fs.readFileSync(target, "utf8") !== text) fs.writeFileSync(target, text);
-    }
+    const target = path.join(dir, "stjarna.cmd");
+    if (!fs.existsSync(target) || fs.readFileSync(target, "utf8") !== text) fs.writeFileSync(target, text);
+    const old = path.join(dir, "moonlightc.cmd");
+    if (fs.existsSync(old) && /ELECTRON_RUN_AS_NODE=1[\s\S]*src[\\/]cli\.mjs/.test(fs.readFileSync(old, "utf8"))) fs.rmSync(old, { force: true });
   } catch {}
 }

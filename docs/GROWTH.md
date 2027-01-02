@@ -1,13 +1,13 @@
 # Getting real users (Dec 18, 2026)
 
-## What MoonlightC is, in one line
+## What Stjarna is, in one line
 Every AI in one free app: chat for free with no key, use the Claude or ChatGPT plan you already pay for, and reach your own PC from any device.
 
 The new tagline on the site ("Free AI, in your browser") already says the first part. The rest comes after it.
 
 ## Who to go after first
-1. **Students on Chromebooks.** They can't install much, AI sites get blocked or cost money, and many have a gaming PC at home. MoonlightC gives them free AI in the browser, plus their PC's power from the Chromebook. This is the strongest hook, and the owner is one of these users.
-2. **People who already pay for Claude or ChatGPT and want one app for all of it,** plus the `moonlightc` terminal command and Claude Code in Code. Developers share tools that save them time.
+1. **Students on Chromebooks.** They can't install much, AI sites get blocked or cost money, and many have a gaming PC at home. Stjarna gives them free AI in the browser, plus their PC's power from the Chromebook. This is the strongest hook, and the owner is one of these users.
+2. **People who already pay for Claude or ChatGPT and want one app for all of it,** plus the `stjarna` terminal command and Claude Code in Code. Developers share tools that save them time.
 3. **People running local models (Ollama).** They want a good app and a phone or Chromebook to use them from.
 
 ## What to post (the owner posts, from their own accounts)
@@ -15,7 +15,7 @@ Short screen recordings work best: 20–40 seconds, one thing each, no music nee
 - "Free AI with no sign-up, right in the browser": open moonlightc.vercel.app and ask something.
 - "Hub does my to-do list": add three tasks, press Work on my list, show the drafts it wrote.
 - "My gaming PC from a Chromebook": the remote screen, then Claude Code building a game on the PC.
-- "`moonlightc` in the terminal": `git diff | moonlightc "review this"`.
+- "`stjarna` in the terminal": `git diff | stjarna "review this"`.
 
 Where:
 - TikTok, YouTube Shorts and Instagram Reels: the same clip everywhere.

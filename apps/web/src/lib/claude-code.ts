@@ -80,7 +80,7 @@ export function claudeText(content: Block[] = []) {
       if (c.type === "text" && c.text) return [c.text];
       if (c.type !== "tool_use" || !c.name) return [];
       const i = c.input ?? {};
-      const tab = c.name.startsWith("mcp__moonlightc__") ? TAB_STEP[c.name.slice(17)] : undefined;
+      const tab = /^mcp__(stjarna|moonlightc)__/.test(c.name) ? TAB_STEP[c.name.replace(/^mcp__(stjarna|moonlightc)__/, "")] : undefined;
       if (tab) return [`*${tab}*${i.url || i.text ? ` \`${String(i.url ?? i.text).slice(0, 160).replace(/`/g, "'")}\`` : ""}`];
       // A command's own plain-English description beats the raw command; a file shows by its name, not its full path.
       if ((c.name === "Bash" || c.name === "PowerShell") && typeof i.description === "string" && i.description.trim()) return [`*${i.description.trim().split("\n")[0].slice(0, 160)}*`];

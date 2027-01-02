@@ -1,4 +1,4 @@
-# MoonlightC security model
+# Stjarna security model
 
 Report vulnerabilities privately through GitHub's "Report a vulnerability" button on the repository (Security tab).
 
@@ -11,7 +11,7 @@ Report vulnerabilities privately through GitHub's "Report a vulnerability" butto
   e2e tests (`artifacts open in a sandbox that can't read the app's keys`).
 
 ## Server routes (`apps/web/src/app/api`)
-- `src/proxy.ts` rejects any `/api` request whose `Origin` isn't MoonlightC itself, so other sites can't use a visitor's
+- `src/proxy.ts` rejects any `/api` request whose `Origin` isn't Stjarna itself, so other sites can't use a visitor's
   browser against our API. In the desktop app it also requires a loopback `Host` (blocks DNS rebinding).
 - SSRF: user-supplied URLs (custom providers, connectors, `fetch_url`) must be public `https://` hosts. Private ranges,
   localhost, link-local and `.local/.internal` are refused; every redirect hop of `fetch_url` is checked again.
@@ -58,11 +58,11 @@ Report vulnerabilities privately through GitHub's "Report a vulnerability" butto
 ## Chrome extension (`apps/extension`)
 - The page bridge runs only on moonlightc.vercel.app (the published zip strips the localhost entries used by tests); the background script also checks the sender's origin against the same list.
 - The side panel frames `/panel`, the only page any extension may frame, and only this extension's ID (`frame-ancestors`). The bridge ignores every other frame.
-- "Use the tab I'm on" is a switch in the extension's own bar, off by default. The web page inside the panel can't turn it on. Turning it on shares the tab in front. While on, the tab in front when a message is sent is shared too and becomes the one used for that answer (never a Chrome page or MoonlightC itself). Stop on the banner, the shortcut, or the switch turns it off and stops every tab.
+- "Use the tab I'm on" is a switch in the extension's own bar, off by default. The web page inside the panel can't turn it on. Turning it on shares the tab in front. While on, the tab in front when a message is sent is shared too and becomes the one used for that answer (never a Chrome page or Stjarna itself). Stop on the banner, the shortcut, or the switch turns it off and stops every tab.
 - Only shared tabs are usable; a banner (closed shadow root) shows on each, with Stop. Sharing ends after 15 idle minutes; Alt+Shift+M stops all.
 - Risky clicks and submits (buy, pay, send, delete, submit…) are confirmed in an extension popup window that web pages can't draw over or click; Deny is focused by default; no answer in 2 minutes means no.
 - Claude Code on the home PC can use the shared tab through a one-reply MCP server on 127.0.0.1 (random secret, requests with an Origin refused). The PC only takes an answer from the device it asked. Those replies never run with Bypass permission.
-- `/api/panel-session` gives the sign-in cookies to MoonlightC's own page in the panel's frame. Requests that aren't same-origin (`Sec-Fetch-Site`) get 403. The cookies were already readable by the same page in a normal tab.
+- `/api/panel-session` gives the sign-in cookies to Stjarna's own page in the panel's frame. Requests that aren't same-origin (`Sec-Fetch-Site`) get 403. The cookies were already readable by the same page in a normal tab.
 - `browser_open` with `newTab` works only while the switch is on or a tab is shared.
 - Actions are logged in `chrome.storage.local` and shown under Activity in the side panel.
 

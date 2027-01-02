@@ -118,7 +118,8 @@ foreach ($i in 1..60) {
   Start-Sleep 5
   $pinOk = (Test-Path $pin) -and $sh.CreateShortcut($pin).TargetPath -eq $new
   $runOk = (Get-ItemProperty $run).'app.moonlightc.desktop' -eq "`"$new`" --hidden"
-  $taskOk = (Get-ScheduledTask -TaskName MoonlightC).Actions[0].Execute -eq $new
+  # The admin task gets the new name too (0.8.4 on), and the one under the old name is gone.
+  $taskOk = ((Get-ScheduledTask -TaskName Stjarna -ErrorAction SilentlyContinue).Actions[0].Execute -eq $new) -and -not (Get-ScheduledTask -TaskName MoonlightC -ErrorAction SilentlyContinue)
   if ($pinOk -and $runOk -and $taskOk) { break }
 }
 if (-not ($pinOk -and $runOk -and $taskOk)) { $fail += "after 5 minutes: pin $pinOk, open at sign-in $runOk, admin task $taskOk" }

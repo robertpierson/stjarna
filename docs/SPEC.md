@@ -1,12 +1,12 @@
-# MoonlightC — Product Spec
+# Stjarna — Product Spec
 
-**One line:** the only AI app you need to open. MoonlightC brings every AI into one place: cloud models (Claude, GPT,
+**One line:** the only AI app you need to open. Stjarna brings every AI into one place: cloud models (Claude, GPT,
 Gemini, Grok, Mistral and the rest), local models running on your own PC, image, video and voice generation,
 coding agents, your connected accounts, and remote control of your own computers.
 It is as simple as Windows out of the box and as customizable as Linux.
 
-- **Name:** MoonlightC (short: MoonC). Domain to start with: `moonlightc.vercel.app`. A custom domain comes later and needs the owner's approval to buy.
-- **Business model:** free and open source. MoonlightC doesn't sell AI. Users bring their own keys and their own
+- **Name:** Stjarna. Domain to start with: `moonlightc.vercel.app`. A custom domain comes later and needs the owner's approval to buy.
+- **Business model:** free and open source. Stjarna doesn't sell AI. Users bring their own keys and their own
   local models. There are no usage caps from us, and users can fork it, mod it, and add their own AIs.
 - **Surfaces:** (1) a marketing website, (2) the web app (installable as a PWA), and (3) a desktop app for Windows,
   macOS and Linux (x64 + arm64). All three share one account and stay in sync.
@@ -15,7 +15,7 @@ It is as simple as Windows out of the box and as customizable as Linux.
 
 ## 1. Architecture (recommended; change only with a written reason in DECISIONS.md)
 
-Monorepo (pnpm workspaces + Turborepo) in this folder, pushed to a new GitHub repo `moonlightc` (public, MIT license):
+Monorepo (pnpm workspaces + Turborepo) in this folder, pushed to a new GitHub repo `stjarna` (public, MIT license):
 
 ```
 apps/
@@ -108,7 +108,7 @@ docs/         SPEC.md, PROGRESS.md, DECISIONS.md, SECURITY.md, MODDING.md
   workaround. Instead:
   1. An API key, or OpenRouter.
   2. The **Terminals** feature (§6): users run the official `claude`, `codex` and `gemini` CLIs themselves inside
-     MoonlightC's built-in terminal, under their own login. This is like a terminal in VS Code. MoonlightC only
+     Stjarna's built-in terminal, under their own login. This is like a terminal in VS Code. Stjarna only
      hosts the terminal. It does not script, intercept, or reuse their credentials.
   - Explain this clearly in the UI so users understand why.
 - **Local models (desktop app):**
@@ -139,13 +139,13 @@ docs/         SPEC.md, PROGRESS.md, DECISIONS.md, SECURITY.md, MODDING.md
     - Cursor workspaces
     - Git repos
     - Ollama models
-  - Shows them as cards with last activity, plus buttons to open the folder, open in VS Code/Cursor, or resume the session in a MoonlightC terminal.
+  - Shows them as cards with last activity, plus buttons to open the folder, open in VS Code/Cursor, or resume the session in a Stjarna terminal.
   - Read-only unless the user acts.
 - **Automations:** scheduled or triggered agents. Examples: "every morning summarize my Gmail", "when a GitHub PR opens,
   review it". Cloud models run on the server (pg_cron + edge function); local models run on the user's desktop when it's online.
   Users can see a run history.
 
-## 7. Connections (MoonlightC is an MCP client, and MCP is the plugin standard)
+## 7. Connections (Stjarna is an MCP client, and MCP is the plugin standard)
 - Settings → Connections lists one-click OAuth connectors. Each one exposes tools the AI can use, with per-tool permission ("ask every time", "always allow", or "never").
 - **Build first:** GitHub (real stats dashboard, repos, issues, PRs), Google (Gmail, Calendar, Drive), Discord (bot + DMs/servers the user authorizes), Spotify, Notion, Slack, YouTube.
 - **Then:** Instagram (Meta Graph API only works for Business/Creator accounts and needs Meta app review, so say so in the UI), X (the API is paid, so make it BYOK), Reddit, Twitch, Dropbox, OneDrive, Linear, Figma.

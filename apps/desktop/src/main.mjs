@@ -728,7 +728,7 @@ Set-ItemProperty 'HKLM:\\SOFTWARE\\Microsoft\\WindowsUpdate\\UX\\Settings' -Name
 // prompts and answer them (you type your own PIN), and the terminal runs as administrator.
 const isAdmin = () => new Promise((done) => (process.platform !== "win32" ? done(false) : execFile("net.exe", ["session"], { windowsHide: true }, (err) => done(!err))));
 // On while the start-as-administrator task exists (even if this copy happens to run normally).
-const adminTask = () => new Promise((done) => (process.platform !== "win32" ? done(false) : execFile("schtasks.exe", ["/query", "/tn", "MoonlightC"], { windowsHide: true }, (err) => done(!err))));
+const adminTask = () => new Promise((done) => (process.platform !== "win32" ? done(false) : execFile("schtasks.exe", ["/query", "/tn", "Stjarna"], { windowsHide: true }, (err) => (err ? execFile("schtasks.exe", ["/query", "/tn", "MoonlightC"], { windowsHide: true }, (e2) => done(!e2)) : done(true)))));
 handle("setup:adminStatus", async () => ({ admin: (await isAdmin()) || (await adminTask()) }));
 // What's already set up (reading these needs no administrator rights).
 const regValue = (key, name) =>
@@ -755,10 +755,11 @@ handle("setup:admin", async (_e, on) => {
 $t = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
 $p = New-ScheduledTaskPrincipal -UserId $env:USERNAME -RunLevel Highest -LogonType Interactive
 $s = New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Seconds 0) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
-Register-ScheduledTask -TaskName MoonlightC -Action $a -Trigger $t -Principal $p -Settings $s -Force | Out-Null
+Register-ScheduledTask -TaskName Stjarna -Action $a -Trigger $t -Principal $p -Settings $s -Force | Out-Null
 Set-ItemProperty 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\System' -Name PromptOnSecureDesktop -Value 0 -Type DWord
-Start-Process powershell.exe -WindowStyle Hidden -ArgumentList '-NoProfile','-Command','Start-Sleep 6; Start-ScheduledTask -TaskName MoonlightC'`
-      : `Unregister-ScheduledTask -TaskName MoonlightC -Confirm:$false -ErrorAction SilentlyContinue
+Start-Process powershell.exe -WindowStyle Hidden -ArgumentList '-NoProfile','-Command','Start-Sleep 6; Start-ScheduledTask -TaskName Stjarna'`
+      : `Unregister-ScheduledTask -TaskName Stjarna -Confirm:$false -ErrorAction SilentlyContinue
+Unregister-ScheduledTask -TaskName MoonlightC -Confirm:$false -ErrorAction SilentlyContinue
 Set-ItemProperty 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\System' -Name PromptOnSecureDesktop -Value 1 -Type DWord`,
   );
   if (!r.ok) return r;
@@ -912,7 +913,7 @@ handle("claude:run", async (e, id, prompt, sessionId, model, effort, permission,
     bridge = await startBrowserMcp(askBrowser(e.sender, id));
     bridgeFile = path.join(app.getPath("userData"), `browser-${crypto.randomUUID()}.json`);
     fs.writeFileSync(bridgeFile, JSON.stringify(bridge.config), { mode: 0o600 });
-    args.push("--mcp-config", process.platform === "win32" ? `"${bridgeFile}"` : bridgeFile, "--strict-mcp-config", "--allowedTools", "mcp__moonlightc");
+    args.push("--mcp-config", process.platform === "win32" ? `"${bridgeFile}"` : bridgeFile, "--strict-mcp-config", "--allowedTools", "mcp__stjarna");
   }
   const child = spawn(CLAUDE, args, { cwd, env, shell: process.platform === "win32", windowsHide: true });
   claudeRuns.set(id, { child, sender: e.sender });

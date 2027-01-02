@@ -26,6 +26,6 @@
 !macro customUnInstall
   ${ifNot} ${isUpdated}
     IfSilent +2
-      ExecShell "open" "https://moonlightc.vercel.app/goodbye"
+      ExecShell "open" "https://robertpierson.github.io/stjarna/goodbye/"
   ${endIf}
 !macroend
